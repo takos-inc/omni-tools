@@ -10,42 +10,19 @@ terraform {
 }
 
 locals {
-  worker_artifact = {
-    url    = var.worker_manifest_url
-    sha256 = var.worker_manifest_sha256
-  }
-
   assets_artifact = {
     url    = var.assets_manifest_url
     sha256 = var.assets_manifest_sha256
   }
 
-  worker_vars = {}
-
-  worker_rev = substr(sha256(jsonencode(local.worker_artifact)), 0, 16)
-  assets_rev = substr(sha256(jsonencode(local.assets_artifact)), 0, 16)
+  assets_rev = substr(sha256(jsonencode(local.assets_artifact)), 0, 8)
   version_rev = substr(sha256(jsonencode({
-    worker             = local.worker_rev
-    assets             = local.assets_rev
-    vars               = local.worker_vars
-    run_worker_first   = false
-    not_found_handling = "single_page_application"
-  })), 0, 16)
+    assets = local.assets_rev
+  })), 0, 8)
 }
 
 resource "edge_module_worker" "app" {
   name = var.project_name
-}
-
-resource "edge_worker_bundle" "app" {
-  name = "${var.project_name}-w-${local.worker_rev}"
-  spec = {
-    artifact = local.worker_artifact
-  }
-
-  lifecycle {
-    create_before_destroy = true
-  }
 }
 
 resource "edge_static_asset_bundle" "assets" {
@@ -66,11 +43,7 @@ resource "edge_worker_version" "app" {
     worker = {
       resource_uid = edge_module_worker.app.id
     }
-    bundle = {
-      resource_uid = edge_worker_bundle.app.id
-    }
-    handlers  = ["fetch"]
-    vars_json = jsonencode(local.worker_vars)
+    handlers = []
     assets = {
       bundle = {
         resource_uid = edge_static_asset_bundle.assets.id
